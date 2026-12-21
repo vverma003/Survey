@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Respond to BWM survey</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <p class="eyebrow">Respondent page</p>
+      <h1>Gender Audit in Public Transport</h1>
+    </header>
+
+    <form id="survey-form">
+    <section class="card">
+      <h2>Survey Description</h2>
+      <p>This survey uses the Best-Worst Method to identify and compare criteria related to women’s public transport. Select the most and least concerning criteria, then provide the requested comparisons.</p>
+    </section>
+
+    <section class="card">
+      <h2>Description of Criteria</h2>
+      <p>These are the criteria that represent different aspects of women's experience with public transport.</p>
+      <div id="criteria" class="criteria-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>Personal Details</h2>
+      <div class="personal-details">
+        <label for="respondent-name">Name
+          <input id="respondent-name" name="respondentName" type="text">
+        </label>
+        <label for="respondent-designation">Designation
+          <input id="respondent-designation" name="designation" type="text">
+        </label>
+        <label for="respondent-affiliation">Affiliation
+          <input id="respondent-affiliation" name="affiliation" type="text">
+        </label>
+
+        <fieldset class="required-fieldset">
+          <legend>Your Role <span aria-hidden="true">*</span></legend>
+          <div class="option-grid">
+            <label><input type="radio" name="respondentRole" value="Academician or Researcher" required> Academician or Researcher</label>
+            <label><input type="radio" name="respondentRole" value="Service Provider or Operator" required> Service Provider or Operator</label>
+            <label><input type="radio" name="respondentRole" value="Policy Maker or Advisory" required> Policy Maker or Advisory</label>
+            <label><input type="radio" name="respondentRole" value="Industry Professional" required> Industry Professional</label>
+            <div class="other-role-option">
+              <label for="role-other"><input id="role-other" type="radio" name="respondentRole" value="Other" required> Other:</label>
+              <label id="other-role-field" hidden for="other-role">Please specify
+                <input id="other-role" name="otherRole" type="text">
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="required-fieldset">
+          <legend>Total Experience in above role <span aria-hidden="true">*</span></legend>
+          <div class="option-grid">
+            <label><input type="radio" name="experience" value="5 Years or Less" required> 5 Years or Less</label>
+            <label><input type="radio" name="experience" value="Between 5 - 10 Years" required> Between 5 - 10 Years</label>
+            <label><input type="radio" name="experience" value="Between 10 - 20 Years" required> Between 10 - 20 Years</label>
+            <label><input type="radio" name="experience" value="More than 20 Years" required> More than 20 Years</label>
+          </div>
+        </fieldset>
+      </div>
+    </section>
+
+
+      <section class="card">
+        <h2>2. Select the Best and Worst criteria</h2>
+        <div class="selections">
+          <label for="best">Best
+            <select id="best" required></select>
+          </label>
+          <label for="worst">Worst
+            <select id="worst" required></select>
+          </label>
+        </div>
+        <p id="selection-message" role="status"></p>
+      </section>
+
+      <section id="best-comparisons-section" class="card" hidden>
+        <h2>3. Best-to-Others Comparisons</h2>
+        <div id="best-comparisons"></div>
+      </section>
+
+      <section id="worst-comparisons-section" class="card" hidden>
+        <h2>4. Others-to-Worst Comparisons</h2>
+        <div id="worst-comparisons"></div>
+      </section>
+
+      <div class="actions">
+        <button id="submit-button" type="submit" disabled>Send response</button>
+      </div>
+    </form>
+
+    <section id="result" class="card" hidden>
+      <h2>Survey response</h2>
+      <p>Sending response…</p>
+    </section>
+  </main>
+  <script src="survey.js"></script>
+</body>
+</html>

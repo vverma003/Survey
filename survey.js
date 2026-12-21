@@ -9,29 +9,34 @@ const defaultCriteria = [
   'Service availability and coverage'
 ];
 
+const defaultCriterionDescriptions = [
+  'Protection from harassment, violence, and unsafe situations while travelling.',
+  'Ease of use and access for passengers with different needs and abilities.',
+  'Consistent service timing and arrival as scheduled.',
+  'A pleasant, manageable, and suitable travel environment.',
+  'Reasonable travel cost for passengers.',
+  'Clean vehicles and stations.',
+  'The overall duration of a journey.',
+  'Availability of routes and service across destinations and times.'
+];
+
 const bestScale = [
   [1, 'Equal importance'],
-  [3, 'Slightly less important'],
-  [5, 'Moderately less important'],
-  [7, 'Much less important'],
-  [9, 'Extremely less important']
+  [3, 'Moderate importance'],
+  [5, 'Strong importance'],
+  [7, 'Very strong importance'],
+  [9, 'Extreme importance']
 ];
 
 const worstScale = [
   [1, 'Equal importance'],
-  [3, 'Slightly more important'],
-  [5, 'Moderately more important'],
-  [7, 'Much more important'],
-  [9, 'Extremely more important']
+  [3, 'Moderate importance'],
+  [5, 'Strong importance'],
+  [7, 'Very strong importance'],
+  [9, 'Extreme importance']
 ];
 
-const form = document.querySelector('#survey-form');
-const criteriaContainer = document.querySelector('#criteria');
-const bestSelect = document.querySelector('#best');
-const worstSelect = document.querySelector('#worst');
-const message = document.querySelector('#selection-message');
-const submitButton = document.querySelector('#submit-button');
-const submissionEndpoint = 'https://script.google.com/macros/s/AKfycbwsGomAcvNfwkMheXmNtNevPyqs8JmRQVCShdJ-epoqW_UraWx2yHoGrnbMmmDhJAzXtA/exec';
+const submissionEndpoint = 'https://script.google.com/macros/s/AKfycbzVRiPghGjIUjCdOd9YaoFxXkqvrcGlgeUjZh5Z-IShbuA0C511HdZbv9BZyCLWzOck0g/exec';
 
 function escapeHtml(value) {
   const element = document.createElement('div');
@@ -39,155 +44,310 @@ function escapeHtml(value) {
   return element.innerHTML;
 }
 
-function getCriteria() {
-  return Array.from(document.querySelectorAll('.criterion-input'))
-    .map((input, index) => input.value.trim() || defaultCriteria[index]);
+function bytesToBase64Url(bytes) {
+  let binary = '';
+  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-defaultCriteria.forEach((criterion, index) => {
-  const label = document.createElement('label');
-  label.className = 'criterion';
-  label.append(document.createTextNode(`${index + 1}`));
-  const input = document.createElement('input');
-  input.className = 'criterion-input';
-  input.type = 'text';
-  input.value = criterion;
-  input.required = true;
-  label.append(input);
-  criteriaContainer.append(label);
-});
+function base64UrlToBytes(value) {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=');
+  const binary = atob(base64);
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+function encodeCriteria(criteria) {
+  const bytes = new TextEncoder().encode(JSON.stringify(criteria));
+  return bytesToBase64Url(bytes);
+}
+
+function decodeCriteria(encoded) {
+  if (!encoded) return null;
+  try {
+    const criteria = JSON.parse(new TextDecoder().decode(base64UrlToBytes(encoded)));
+    if (!Array.isArray(criteria) || criteria.length < 3 || criteria.length > 20) return null;
+
+    const normalized = criteria.map((criterion, index) => {
+      if (typeof criterion === 'string') {
+        return { name: criterion.trim(), description: defaultCriterionDescriptions[index] || '' };
+      }
+      if (criterion && typeof criterion.name === 'string') {
+        return {
+          name: criterion.name.trim(),
+          description: typeof criterion.description === 'string' ? criterion.description.trim() : ''
+        };
+      }
+      return null;
+    });
+
+    return normalized.every(criterion => criterion && criterion.name)
+      ? normalized
+      : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function initOwnerPage() {
+  const ownerForm = document.querySelector('#owner-form');
+  if (!ownerForm) return;
+
+  const container = document.querySelector('#owner-criteria');
+  const countInput = document.querySelector('#criteria-count');
+
+  function renderOwnerCriteria(count) {
+    const existing = Array.from(container.querySelectorAll('.owner-criterion-item')).map(item => ({
+      name: item.querySelector('.owner-criterion').value,
+      description: item.querySelector('.owner-criterion-description').value
+    }));
+    container.innerHTML = '';
+
+    for (let index = 0; index < count; index++) {
+      const item = document.createElement('div');
+      item.className = 'criterion owner-criterion-item';
+      const number = document.createElement('span');
+      number.textContent = `${index + 1}.`;
+      const input = document.createElement('input');
+      input.className = 'owner-criterion';
+      input.type = 'text';
+      input.value = existing[index]?.name || defaultCriteria[index] || `Criterion ${index + 1}`;
+      input.required = true;
+      const description = document.createElement('input');
+      description.className = 'owner-criterion-description';
+      description.type = 'text';
+      description.value = existing[index]?.description || defaultCriterionDescriptions[index] || '';
+      description.required = true;
+      description.setAttribute('aria-label', `Explanation for criterion ${index + 1}`);
+      item.append(number, input);
+      const descriptionLabel = document.createElement('label');
+      descriptionLabel.className = 'owner-description-field';
+      descriptionLabel.textContent = 'One-line explanation';
+      descriptionLabel.append(description);
+      item.append(descriptionLabel);
+      container.append(item);
+    }
+  }
+
+  countInput.addEventListener('input', () => {
+    const count = Number(countInput.value);
+    if (Number.isInteger(count) && count >= 3 && count <= 20) {
+      renderOwnerCriteria(count);
+    }
+  });
+  renderOwnerCriteria(Number(countInput.value));
+
+  ownerForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!ownerForm.reportValidity()) return;
+
+    const criteria = Array.from(document.querySelectorAll('.owner-criterion-item'))
+      .map(item => ({
+        name: item.querySelector('.owner-criterion').value.trim(),
+        description: item.querySelector('.owner-criterion-description').value.trim()
+      }));
+    const respondentUrl = new URL('respondent.html', window.location.href);
+    respondentUrl.searchParams.set('c', encodeCriteria(criteria));
+
+    const result = document.querySelector('#owner-result');
+    const linkInput = document.querySelector('#respondent-link');
+    const openLink = document.querySelector('#open-link');
+    linkInput.value = respondentUrl.href;
+    openLink.href = respondentUrl.href;
+    result.hidden = false;
+    result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  document.querySelector('#copy-link').addEventListener('click', async () => {
+    const linkInput = document.querySelector('#respondent-link');
+    const message = document.querySelector('#owner-message');
+    try {
+      await navigator.clipboard.writeText(linkInput.value);
+      message.textContent = 'Respondent link copied.';
+    } catch (error) {
+      linkInput.select();
+      message.textContent = 'Select and copy the respondent link.';
+    }
+  });
+}
 
 function optionsPlaceholder(text) {
   return `<option value="">${text}</option>`;
 }
 
-function refreshCriterionSelects() {
-  const criteria = getCriteria();
-  const bestValue = bestSelect.value;
-  const worstValue = worstSelect.value;
-  bestSelect.innerHTML = optionsPlaceholder('Select the most concerned criterion') +
-    criteria.map((criterion, index) => `<option value="${index}">${escapeHtml(criterion)}</option>`).join('');
-  worstSelect.innerHTML = optionsPlaceholder('Select the least concerned criterion') +
-    criteria.map((criterion, index) => `<option value="${index}">${escapeHtml(criterion)}</option>`).join('');
-  bestSelect.value = bestValue;
-  worstSelect.value = worstValue;
-  renderComparisons();
-}
-
 function scaleOptions(scale, name) {
-  return scale.map(([value, label]) => `
+  return scale.map(option => {
+    const value = option && option[0];
+    const label = option && option[1] ? option[1] : '';
+    if (value === undefined) return '';
+    return `
     <label class="scale-option">
       <input type="radio" name="${name}" value="${value}" required>
-      <span class="scale-number">${value}</span>
-      <span class="scale-label">${label}</span>
+      <span class="scale-rating"><span class="scale-label">${escapeHtml(label)}</span></span>
     </label>
-  `).join('');
+  `;
+  }).join('');
 }
 
-function renderComparisons() {
-  const criteria = getCriteria();
-  const bestIndex = bestSelect.value;
-  const worstIndex = worstSelect.value;
-  const bestBox = document.querySelector('#best-comparisons');
-  const worstBox = document.querySelector('#worst-comparisons');
+function initRespondentPage() {
+  const form = document.querySelector('#survey-form');
+  if (!form) return;
 
-  if (bestIndex === '' || worstIndex === '' || bestIndex === worstIndex) {
-    bestBox.innerHTML = '';
-    worstBox.innerHTML = '';
-    message.textContent = bestIndex === '' || worstIndex === ''
-      ? 'Select both a best and a worst criterion to begin the comparisons.'
-      : 'The best and worst criteria must be different.';
-    submitButton.disabled = true;
+  const params = new URLSearchParams(window.location.search);
+  const criterionConfig = decodeCriteria(params.get('c'));
+  if (!criterionConfig) {
+    form.innerHTML = '<section class="card"><h2>Invalid survey link</h2><p>This respondent link does not contain a valid set of criteria. Please ask the survey owner for a new link.</p></section>';
     return;
   }
+  const criteria = criterionConfig.map(criterion => criterion.name);
 
-  message.textContent = '';
-  submitButton.disabled = false;
-  const compared = criteria.map((_, index) => index)
-    .filter(index => index !== Number(bestIndex) && index !== Number(worstIndex));
-  const bestName = criteria[Number(bestIndex)];
-  const worstName = criteria[Number(worstIndex)];
-
-  bestBox.innerHTML = compared.map(index => `
-    <fieldset class="comparison">
-      <legend>Compared with <strong>${escapeHtml(bestName)}</strong>, how important is <strong>${escapeHtml(criteria[index])}</strong>?</legend>
-      <div class="scale-grid">${scaleOptions(bestScale, `best_${index}`)}</div>
-    </fieldset>
-  `).join('');
-
-  worstBox.innerHTML = compared.map(index => `
-    <fieldset class="comparison">
-      <legend>Compared with <strong>${escapeHtml(worstName)}</strong>, how important is <strong>${escapeHtml(criteria[index])}</strong>?</legend>
-      <div class="scale-grid">${scaleOptions(worstScale, `worst_${index}`)}</div>
-    </fieldset>
-  `).join('');
-}
-
-document.querySelectorAll('.criterion-input').forEach(input => {
-  input.addEventListener('input', refreshCriterionSelects);
-});
-bestSelect.addEventListener('change', renderComparisons);
-worstSelect.addEventListener('change', renderComparisons);
-refreshCriterionSelects();
-
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  if (!form.reportValidity()) return;
-
-  const criteria = getCriteria();
-  const bestIndex = Number(bestSelect.value);
-  const worstIndex = Number(worstSelect.value);
-  const compared = criteria.map((_, index) => index)
-    .filter(index => index !== bestIndex && index !== worstIndex);
-  const data = new FormData(form);
-
-  const response = {
-    method: 'Best-Worst Method',
-    criteria,
-    bestCriterion: criteria[bestIndex],
-    worstCriterion: criteria[worstIndex],
-    bestToOthers: Object.fromEntries(compared.map(index => [criteria[index], Number(data.get(`best_${index}`))])),
-    othersToWorst: Object.fromEntries(compared.map(index => [criteria[index], Number(data.get(`worst_${index}`))]))
-  };
-
-  const result = document.querySelector('#result');
-  const responseJson = JSON.stringify(response, null, 2);
-  document.querySelector('#response-json').textContent = responseJson;
-  result.hidden = false;
-  const resultMessage = result.querySelector('p');
-  resultMessage.textContent = 'Sending response…';
-  result.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-  const payload = new URLSearchParams({
-    bestCriterion: response.bestCriterion,
-    worstCriterion: response.worstCriterion,
-    responseJson,
-    userAgent: navigator.userAgent,
-    pageUrl: window.location.href
+  const criteriaContainer = document.querySelector('#criteria');
+  criterionConfig.forEach((criterion, index) => {
+    const item = document.createElement('div');
+    item.className = 'criterion-readonly';
+    const number = document.createElement('span');
+    number.textContent = `${index + 1}.`;
+    const name = document.createElement('span');
+    name.textContent = criterion.name;
+    const description = document.createElement('span');
+    description.className = 'criterion-description';
+    description.textContent = criterion.description;
+    item.append(number, name, description);
+    criteriaContainer.append(item);
   });
 
-  submitButton.disabled = true;
-  try {
-    await fetch(submissionEndpoint, {
-      method: 'POST',
-      body: payload,
-      mode: 'no-cors'
+  const bestSelect = document.querySelector('#best');
+  const worstSelect = document.querySelector('#worst');
+  const message = document.querySelector('#selection-message');
+  const submitButton = document.querySelector('#submit-button');
+  const otherRoleField = document.querySelector('#other-role-field');
+  const otherRoleInput = document.querySelector('#other-role');
+
+  form.querySelectorAll('input[name="respondentRole"]').forEach(input => {
+    input.addEventListener('change', () => {
+      const isOther = form.querySelector('input[name="respondentRole"]:checked')?.value === 'Other';
+      otherRoleField.hidden = !isOther;
+      otherRoleInput.required = isOther;
+      if (!isOther) otherRoleInput.value = '';
     });
-    resultMessage.textContent = 'Submission request sent. Because Google blocks browser confirmation, please verify the response in your Sheet. JSON download remains available below.';
-  } catch (error) {
-    console.error('Survey submission failed', error);
-    resultMessage.textContent = 'The response could not be sent. Please download the JSON and contact the survey administrator.';
-  } finally {
-    submitButton.disabled = false;
+  });
+
+  function refreshSelections() {
+    const bestValue = bestSelect.value;
+    const worstValue = worstSelect.value;
+    bestSelect.innerHTML = optionsPlaceholder('Select') +
+      criteria.map((criterion, index) => `<option value="${index}">${escapeHtml(criterion)}</option>`).join('');
+    worstSelect.innerHTML = optionsPlaceholder('Select') +
+      criteria.map((criterion, index) => `<option value="${index}">${escapeHtml(criterion)}</option>`).join('');
+    bestSelect.value = bestValue;
+    worstSelect.value = worstValue;
   }
 
-  document.querySelector('#download-button').onclick = () => {
-    const blob = new Blob([responseJson], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'bwm-survey-response.json';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-});
+  function renderComparisons() {
+    const bestIndex = bestSelect.value;
+    const worstIndex = worstSelect.value;
+    const bestBox = document.querySelector('#best-comparisons');
+    const worstBox = document.querySelector('#worst-comparisons');
+    const bestSection = document.querySelector('#best-comparisons-section');
+    const worstSection = document.querySelector('#worst-comparisons-section');
+
+    if (bestIndex === '' || worstIndex === '' || bestIndex === worstIndex) {
+      bestBox.innerHTML = '';
+      worstBox.innerHTML = '';
+      bestSection.hidden = true;
+      worstSection.hidden = true;
+      message.textContent = bestIndex === '' || worstIndex === ''
+        ? 'Select both a best and a worst criterion to begin the comparisons.'
+        : 'The best and worst criteria must be different.';
+      submitButton.disabled = true;
+      return;
+    }
+
+    bestSection.hidden = false;
+    worstSection.hidden = false;
+    message.textContent = '';
+    submitButton.disabled = false;
+    const compared = criteria.map((_, index) => index)
+      .filter(index => index !== Number(bestIndex) && index !== Number(worstIndex));
+    const bestName = criteria[Number(bestIndex)];
+    const worstName = criteria[Number(worstIndex)];
+
+    bestBox.innerHTML = compared.map(index => `
+      <fieldset class="comparison">
+        <legend>How much more important is the <strong>${escapeHtml(bestName)}</strong>, compared with <strong>${escapeHtml(criteria[index])}</strong>? <span class="comparison-required" aria-label="Required comparison response">*</span></legend>
+        <div class="scale-grid">${scaleOptions(bestScale, `best_${index}`)}</div>
+      </fieldset>
+    `).join('');
+
+    worstBox.innerHTML = compared.map(index => `
+      <fieldset class="comparison">
+        <legend>How much more important is <strong>${escapeHtml(criteria[index])}</strong>, compared with the <strong>${escapeHtml(worstName)}</strong>? <span class="comparison-required" aria-label="Required comparison response">*</span></legend>
+        <div class="scale-grid">${scaleOptions(worstScale, `worst_${index}`)}</div>
+      </fieldset>
+    `).join('');
+  }
+
+  bestSelect.addEventListener('change', renderComparisons);
+  worstSelect.addEventListener('change', renderComparisons);
+  refreshSelections();
+  renderComparisons();
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    const bestIndex = Number(bestSelect.value);
+    const worstIndex = Number(worstSelect.value);
+    const compared = criteria.map((_, index) => index)
+      .filter(index => index !== bestIndex && index !== worstIndex);
+    const data = new FormData(form);
+    const selectedRole = data.get('respondentRole');
+    const response = {
+      method: 'Best-Worst Method',
+      criteria,
+      criterionDescriptions: Object.fromEntries(criterionConfig.map(criterion => [criterion.name, criterion.description])),
+      respondentName: data.get('respondentName') || '',
+      designation: data.get('designation') || '',
+      affiliation: data.get('affiliation') || '',
+      role: selectedRole === 'Other'
+        ? `Other: ${data.get('otherRole')}`
+        : selectedRole,
+      experience: data.get('experience'),
+      bestCriterion: criteria[bestIndex],
+      worstCriterion: criteria[worstIndex],
+      bestToOthers: Object.fromEntries(compared.map(index => [criteria[index], Number(data.get(`best_${index}`))])),
+      othersToWorst: Object.fromEntries(compared.map(index => [criteria[index], Number(data.get(`worst_${index}`))]))
+    };
+
+    const result = document.querySelector('#result');
+    const resultMessage = result.querySelector('p');
+    result.hidden = false;
+    resultMessage.textContent = 'Sending response…';
+    result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const payload = new URLSearchParams({
+      bestCriterion: response.bestCriterion,
+      worstCriterion: response.worstCriterion,
+      responseJson: JSON.stringify(response),
+      userAgent: navigator.userAgent,
+      pageUrl: window.location.href
+    });
+
+    submitButton.disabled = true;
+    try {
+      await fetch(submissionEndpoint, {
+        method: 'POST',
+        body: payload,
+        mode: 'no-cors'
+      });
+      resultMessage.textContent = 'Thank you! Your response has been submitted.';
+    } catch (error) {
+      console.error('Survey submission failed', error);
+      resultMessage.textContent = 'The response could not be sent. Please try again or contact the survey administrator.';
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+}
+
+initOwnerPage();
+initRespondentPage();
