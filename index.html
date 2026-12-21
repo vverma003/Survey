@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Women’s Public Transport — BWM Survey</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <p class="eyebrow">Best-Worst Method survey</p>
+      <h1>Women’s public transport criteria</h1>
+      <p>Identify the most and least concerning criteria, then compare the remaining six criteria.</p>
+    </header>
+
+    <form id="survey-form">
+      <section class="card">
+        <h2>1. Criteria</h2>
+        <p>Edit or confirm the eight criteria before making your selections.</p>
+        <div id="criteria" class="criteria-grid"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Select the best and worst criteria</h2>
+        <div class="selections">
+          <label for="best">Most concerned and affected criterion
+            <select id="best" required></select>
+          </label>
+          <label for="worst">Least concerned and affected criterion
+            <select id="worst" required></select>
+          </label>
+        </div>
+        <p id="selection-message" role="status"></p>
+      </section>
+
+      <section class="card">
+        <h2>3. Compare with the most concerned criterion</h2>
+        <p class="scale-note">1 = equal importance. Higher values mean the listed criterion is less important than the most concerned criterion.</p>
+        <div id="best-comparisons"></div>
+      </section>
+
+      <section class="card">
+        <h2>4. Compare with the least concerned criterion</h2>
+        <p class="scale-note">1 = equal importance. Higher values mean the listed criterion is more important than the least concerned criterion.</p>
+        <div id="worst-comparisons"></div>
+      </section>
+
+      <div class="actions">
+        <button id="submit-button" type="submit" disabled>Send response</button>
+      </div>
+    </form>
+
+    <section id="result" class="card" hidden>
+      <h2>Response prepared</h2>
+      <p>Sending response…</p>
+      <pre id="response-json"></pre>
+      <button id="download-button" type="button">Download JSON</button>
+    </section>
+  </main>
+  <script src="survey.js"></script>
+</body>
+</html>
