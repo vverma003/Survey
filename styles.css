@@ -190,13 +190,45 @@ select {
 .scale-note { color: var(--muted); }
 
 .comparison {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  margin: 0 0 .75rem;
-  padding: .9rem;
+  margin: 0 0 .35rem;
+  padding: 0;
 }
 
-.comparison legend { padding: 0 .35rem; }
+.comparison p {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  column-gap: .15rem;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.comparison-number {
+  grid-column: 1;
+  font-size: .85em;
+  font-weight: 600;
+}
+
+.comparison-text {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.comparison-scale-select {
+  width: 14.5rem;
+  max-width: calc(100% - .3rem);
+  margin: 0 .15rem;
+  padding: .35rem 1.5rem .35rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  text-align: center;
+  font-style: italic;
+  vertical-align: middle;
+}
 
 .scale-grid {
   display: grid;
@@ -267,7 +299,64 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 }
 
 @media (max-width: 700px) {
+  .container {
+    width: calc(100% - 1rem);
+    margin: 1rem auto;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
   .selections, .scale-grid { grid-template-columns: 1fr; }
   .personal-details,
   .option-grid { grid-template-columns: 1fr; }
+  .comparison-scale-select {
+    width: min(14.5rem, 100%);
+  }
+
+  h1 { font-size: clamp(1.55rem, 7vw, 2rem); }
+  h2 { font-size: clamp(1.25rem, 5.5vw, 1.5rem); }
+
+  .comparison p {
+    line-height: 1.55;
+  }
+
+  .comparison-number {
+    grid-column: 1;
+  }
+
+  .comparison p {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 380px) {
+  .card {
+    padding: .75rem;
+  }
+
+  .comparison-scale-select {
+    display: block;
+    width: 100%;
+    margin: .25rem 0;
+  }
+
+  .other-role-option #other-role {
+    width: 100%;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .container {
+    width: calc(100% - 2rem);
+  }
+
+  .personal-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .personal-details .required-fieldset {
+    grid-column: 1 / -1;
+  }
 }

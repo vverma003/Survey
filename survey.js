@@ -195,18 +195,29 @@ function optionsPlaceholder(text) {
   return `<option value="">${text}</option>`;
 }
 
-function scaleOptions(scale, name) {
+function scaleSelectOptions(scale) {
   return scale.map(option => {
     const value = option && option[0];
     const label = option && option[1] ? option[1] : '';
     if (value === undefined) return '';
-    return `
-    <label class="scale-option">
-      <input type="radio" name="${name}" value="${value}" required>
-      <span class="scale-rating"><span class="scale-label">${escapeHtml(label)}</span></span>
-    </label>
-  `;
+    return `<option value="${escapeHtml(String(value))}">${escapeHtml(label)}</option>`;
   }).join('');
+}
+
+function toRoman(number) {
+  const numerals = [
+    [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
+    [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
+    [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
+  ];
+  let remaining = number;
+  return numerals.reduce((result, [value, numeral]) => {
+    while (remaining >= value) {
+      result += numeral;
+      remaining -= value;
+    }
+    return result;
+  }, '').toLowerCase();
 }
 
 function initRespondentPage() {
@@ -303,18 +314,16 @@ function initRespondentPage() {
     const bestName = criteria[Number(bestIndex)];
     const worstName = criteria[Number(worstIndex)];
 
-    bestBox.innerHTML = compared.map(index => `
-      <fieldset class="comparison">
-        <legend>How much more important is the <strong>${escapeHtml(bestName)}</strong>, compared with <strong>${escapeHtml(criteria[index])}</strong>? <span class="comparison-required" aria-label="Required comparison response">*</span></legend>
-        <div class="scale-grid">${scaleOptions(bestScale, `best_${index}`)}</div>
-      </fieldset>
+    bestBox.innerHTML = compared.map((index, position) => `
+      <div class="comparison">
+        <p><span class="comparison-number">${toRoman(position + 1)}.</span><span class="comparison-text">The <strong>${escapeHtml(bestName)}</strong> has <select class="comparison-scale-select" name="best_${index}" aria-label="Importance of ${escapeHtml(bestName)} compared with ${escapeHtml(criteria[index])}" required><option value="">____</option>${scaleSelectOptions(bestScale)}</select> as compared to <strong>${escapeHtml(criteria[index])}</strong>? <span class="comparison-required" aria-label="Required comparison response">*</span></span></p>
+      </div>
     `).join('');
 
-    worstBox.innerHTML = compared.map(index => `
-      <fieldset class="comparison">
-        <legend>How much more important is <strong>${escapeHtml(criteria[index])}</strong>, compared with the <strong>${escapeHtml(worstName)}</strong>? <span class="comparison-required" aria-label="Required comparison response">*</span></legend>
-        <div class="scale-grid">${scaleOptions(worstScale, `worst_${index}`)}</div>
-      </fieldset>
+    worstBox.innerHTML = compared.map((index, position) => `
+      <div class="comparison">
+        <p><span class="comparison-number">${toRoman(position + 1)}.</span><span class="comparison-text">The <strong>${escapeHtml(criteria[index])}</strong> has <select class="comparison-scale-select" name="worst_${index}" aria-label="Importance of ${escapeHtml(criteria[index])} compared with ${escapeHtml(worstName)}" required><option value="">____</option>${scaleSelectOptions(worstScale)}</select> as compared to <strong>${escapeHtml(worstName)}</strong>? <span class="comparison-required" aria-label="Required comparison response">*</span></span></p>
+      </div>
     `).join('');
   }
 
