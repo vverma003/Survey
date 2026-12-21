@@ -57,7 +57,12 @@ function base64UrlToBytes(value) {
 }
 
 function encodeCriteria(criteria) {
-  const bytes = new TextEncoder().encode(JSON.stringify(criteria));
+  const compactCriteria = criteria.map((criterion, index) =>
+    criterion.description === (defaultCriterionDescriptions[index] || '')
+      ? criterion.name
+      : [criterion.name, criterion.description]
+  );
+  const bytes = new TextEncoder().encode(JSON.stringify(compactCriteria));
   return bytesToBase64Url(bytes);
 }
 
@@ -70,6 +75,12 @@ function decodeCriteria(encoded) {
     const normalized = criteria.map((criterion, index) => {
       if (typeof criterion === 'string') {
         return { name: criterion.trim(), description: defaultCriterionDescriptions[index] || '' };
+      }
+      if (Array.isArray(criterion) && typeof criterion[0] === 'string') {
+        return {
+          name: criterion[0].trim(),
+          description: typeof criterion[1] === 'string' ? criterion[1].trim() : (defaultCriterionDescriptions[index] || '')
+        };
       }
       if (criterion && typeof criterion.name === 'string') {
         return {
@@ -86,6 +97,14 @@ function decodeCriteria(encoded) {
   } catch (error) {
     return null;
   }
+}
+
+function isDefaultCriteria(criteria) {
+  return criteria.length === defaultCriteria.length
+    && criteria.every((criterion, index) =>
+      criterion.name === defaultCriteria[index]
+      && criterion.description === (defaultCriterionDescriptions[index] || '')
+    );
 }
 
 function initOwnerPage() {
@@ -146,7 +165,9 @@ function initOwnerPage() {
         description: item.querySelector('.owner-criterion-description').value.trim()
       }));
     const respondentUrl = new URL('respondent.html', window.location.href);
-    respondentUrl.searchParams.set('c', encodeCriteria(criteria));
+    if (!isDefaultCriteria(criteria)) {
+      respondentUrl.searchParams.set('c', encodeCriteria(criteria));
+    }
 
     const result = document.querySelector('#owner-result');
     const linkInput = document.querySelector('#respondent-link');
@@ -193,10 +214,21 @@ function initRespondentPage() {
   if (!form) return;
 
   const params = new URLSearchParams(window.location.search);
-  const criterionConfig = decodeCriteria(params.get('c'));
+  const encodedCriteria = params.get('c');
+  const criterionConfig = encodedCriteria
+    ? decodeCriteria(encodedCriteria)
+    : defaultCriteria.map((name, index) => ({
+        name,
+        description: defaultCriterionDescriptions[index] || ''
+      }));
   if (!criterionConfig) {
     form.innerHTML = '<section class="card"><h2>Invalid survey link</h2><p>This respondent link does not contain a valid set of criteria. Please ask the survey owner for a new link.</p></section>';
     return;
+  }
+  if (encodedCriteria && isDefaultCriteria(criterionConfig)) {
+    const shortUrl = new URL(window.location.href);
+    shortUrl.searchParams.delete('c');
+    window.history.replaceState({}, '', shortUrl.toString());
   }
   const criteria = criterionConfig.map(criterion => criterion.name);
 
